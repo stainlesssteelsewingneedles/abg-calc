@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ABG/VBG Calc</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #334155;
+  --border: #475569;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #38bdf8;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --ok: #22c55e;
+  --purple: #a78bfa;
+  --radius: 12px;
+  --font: system-ui, -apple-system, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px;
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 10px;
+}
+header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+header .badge {
+  font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+  background: var(--accent); color: var(--bg); padding: 2px 8px; border-radius: 99px;
+  letter-spacing: 0.04em;
+}
+main { padding: 16px; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+/* --- type toggle --- */
+.type-toggle {
+  display: flex; background: var(--surface); border-radius: var(--radius);
+  overflow: hidden; border: 1px solid var(--border);
+}
+.type-toggle button {
+  flex: 1; padding: 10px; font: inherit; font-size: 0.9rem; font-weight: 600;
+  background: transparent; color: var(--text2); border: none; cursor: pointer;
+  transition: all 0.15s;
+}
+.type-toggle button.active { background: var(--accent); color: var(--bg); }
+.type-toggle button:active { opacity: 0.8; }
+
+/* --- input card --- */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+}
+.card h2 {
+  font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text2); margin-bottom: 12px; font-weight: 700;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label {
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--text2);
+}
+.field label .unit { font-weight: 400; color: var(--border); }
+.field input {
+  width: 100%; padding: 10px 12px; font: inherit; font-size: 0.95rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; outline: none; transition: border-color 0.15s;
+  -webkit-appearance: none; appearance: none;
+}
+.field input:focus { border-color: var(--accent); }
+.field input::placeholder { color: var(--border); }
+.field input.error { border-color: var(--danger); }
+
+.btn {
+  width: 100%; padding: 14px; font: inherit; font-size: 0.95rem; font-weight: 700;
+  background: var(--accent); color: var(--bg); border: none; border-radius: var(--radius);
+  cursor: pointer; transition: opacity 0.15s; letter-spacing: 0.01em;
+}
+.btn:active { opacity: 0.8; }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+.btn-secondary { background: var(--surface2); color: var(--text); }
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1; }
+
+/* --- results --- */
+.results { display: none; flex-direction: column; gap: 12px; }
+.results.visible { display: flex; }
+
+.step {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.step-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; cursor: pointer; user-select: none;
+  font-weight: 700; font-size: 0.9rem;
+}
+.step-header .step-num {
+  font-size: 0.65rem; font-weight: 800; color: var(--accent);
+  letter-spacing: 0.06em; margin-right: 8px;
+}
+.step-body { padding: 0 16px 14px; font-size: 0.85rem; line-height: 1.6; display: none; }
+.step.open .step-body { display: block; }
+
+.work-line {
+  padding: 6px 10px; margin: 2px 0; border-radius: 6px;
+  background: var(--bg); font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.8rem; color: var(--text2); word-break: break-all;
+}
+
+.verdict {
+  padding: 12px 16px; border-radius: var(--radius);
+  font-weight: 700; font-size: 0.95rem; line-height: 1.5;
+}
+.verdict.acidemia { background: #7f1d1d33; border: 1px solid #7f1d1d; color: #fca5a5; }
+.verdict.alkalemia { background: #1e3a5f33; border: 1px solid #1e3a5f; color: #93c5fd; }
+.verdict.normal { background: #14532d33; border: 1px solid #14532d; color: #86efac; }
+.verdict.mixed { background: #713f1233; border: 1px solid #713f12; color: #fcd34d; }
+
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.7rem;
+  font-weight: 700; letter-spacing: 0.03em; margin: 2px 4px 2px 0;
+}
+.tag-high { background: #7f1d1d55; color: #fca5a5; }
+.tag-low { background: #1e3a5f55; color: #93c5fd; }
+.tag-normal { background: #14532d55; color: #86efac; }
+.tag-process { background: #713f1255; color: #fcd34d; }
+
+.ddx-list {
+  list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+}
+.ddx-list li {
+  padding: 6px 10px; font-size: 0.78rem; background: var(--bg);
+  border-radius: 6px; color: var(--text2);
+}
+
+.asterisk { color: var(--danger); }
+
+@media (max-width: 400px) {
+  .grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  main { padding: 12px; }
+}
+
+/* VBG note */
+.vbg-note {
+  font-size: 0.75rem; color: var(--warn); background: #713f1218;
+  border: 1px solid #713f1244; padding: 10px 14px; border-radius: var(--radius);
+  display: none;
+}
+.vbg-note.visible { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ABG / VBG Calc</h1>
+  <span class="badge">v1</span>
+</header>
+
+<main>
+  <div class="type-toggle" id="typeToggle">
+    <button class="active" data-type="abg">ABG</button>
+    <button data-type="vbg">VBG</button>
+  </div>
+
+  <div class="vbg-note" id="vbgNote">
+    ⚠ VBG pO₂ is unreliable — A-a gradient will be skipped. pH is ~0.03–0.04 lower; pCO₂ is ~5–8 mmHg higher versus ABG.
+  </div>
+
+  <div class="card">
+    <h2>Blood Gas Values</h2>
+    <div class="grid">
+      <div class="field"><label>pH</label><input type="number" id="ph" placeholder="7.40" step="0.01" min="6.80" max="7.80" inputmode="decimal"></div>
+      <div class="field"><label>pCO₂ <span class="unit">mmHg</span></label><input type="number" id="pco2" placeholder="40" step="0.1" inputmode="decimal"></div>
+      <div class="field"><label>pO₂ <span class="unit">mmHg</span></label><input type="number" id="po2" placeholder="95" step="0.1" inputmode="decimal"></div>
+      <div class="field"><label>HCO₃⁻ <span class="unit">mEq/L</span></label><input type="number" id="hco3" placeholder="24" step="0.1" inputmode="decimal"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Chemistry <span style="font-weight:400;color:var(--text2)">(optional for full workup)</span></h2>
+    <div class="grid">
+      <div class="field"><label>Na⁺ <span class="unit">mEq/L</span></label><input type="number" id="na" placeholder="140" step="0.1" inputmode="decimal"></div>
+      <div class="field"><label>Cl⁻ <span class="unit">mEq/L</span></label><input type="number" id="cl" placeholder="105" step="0.1" inputmode="decimal"></div>
+      <div class="field"><label>Albumin <span class="unit">g/dL</span></label><input type="number" id="alb" placeholder="4.0" step="0.1" inputmode="decimal"></div>
+      <div class="field"><label>FiO₂</label><input type="number" id="fio2" placeholder="0.21" step="0.01" min="0.21" max="1.0" inputmode="decimal"></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" id="calcBtn">Calculate</button>
+    <button class="btn btn-secondary" id="clearBtn">Clear</button>
+  </div>
+
+  <div class="results" id="results"></div>
+</main>
+
+<script>
+// --- State ---
+let sampleType = 'abg';
+
+// --- Type toggle ---
+document.getElementById('typeToggle').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('#typeToggle button').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  sampleType = e.target.dataset.type;
+  document.getElementById('vbgNote').classList.toggle('visible', sampleType === 'vbg');
+  if (document.getElementById('results').classList.contains('visible')) calculate();
+});
+
+// --- Input normalization ---
+function f(id) {
+  const v = document.getElementById(id).value.trim();
+  return v === '' ? NaN : parseFloat(v);
+}
+
+// --- Main calculation ---
+function calculate() {
+  const pH = f('ph');
+  const pCO2 = f('pco2');
+  const pO2 = f('po2');
+  const HCO3 = f('hco3');
+  const Na = f('na');
+  const Cl = f('cl');
+  const Alb = f('alb');
+  const FiO2 = f('fio2') || 0.21;
+
+  // Validate minimum required
+  if (isNaN(pH) || isNaN(pCO2) || isNaN(HCO3)) {
+    document.getElementById('results').innerHTML = '<div class="card" style="text-align:center;color:var(--danger)">Enter at minimum: pH, pCO₂, HCO₃⁻</div>';
+    document.getElementById('results').classList.add('visible');
+    return;
+  }
+
+  // Mark missing optional fields
+  const hasChem = !isNaN(Na) && !isNaN(Cl);
+  const hasAlb = !isNaN(Alb);
+  const hasPO2 = !isNaN(pO2);
+  const hasChemForAG = hasChem;
+
+  // --- Step 0: Validate physiology ---
+  const warnings = [];
+  if (pH < 6.8 || pH > 7.8) warnings.push('pH outside compatible-with-life range');
+  if (pCO2 < 8 || pCO2 > 130) warnings.push('pCO₂ outside physiological range');
+  if (hasPO2 && (pO2 < 20 || pO2 > 700)) warnings.push('pO₂ outside expected range');
+
+  // --- Step 1: Acidemia vs Alkalemia ---
+  let pHStatus, pHClass;
+  if (pH < 7.35) { pHStatus = 'Acidemia'; pHClass = 'acidemia'; }
+  else if (pH > 7.45) { pHStatus = 'Alkalemia'; pHClass = 'alkalemia'; }
+  else { pHStatus = 'Normal pH'; pHClass = 'normal'; }
+
+  // --- Step 2: Identify primary disorder(s) ---
+  const disorders = [];
+  if (pCO2 > 45) disorders.push({type: 'respiratory acidosis', abn: 'pCO₂ ↑'});
+  if (pCO2 < 35) disorders.push({type: 'respiratory alkalosis', abn: 'pCO₂ ↓'});
+  if (HCO3 < 22) disorders.push({type: 'metabolic acidosis', abn: 'HCO₃⁻ ↓'});
+  if (HCO3 > 26) disorders.push({type: 'metabolic alkalosis', abn: 'HCO₃⁻ ↑'});
+
+  // Determine if disorder matches pH direction (primary) or opposes it (compensatory)
+  let primaryProcesses = [];
+  if (pH < 7.35) {
+    // Acidemia: look for processes that cause acidosis
+    const respAcid = disorders.find(d => d.type === 'respiratory acidosis');
+    const metAcid = disorders.find(d => d.type === 'metabolic acidosis');
+    if (respAcid) primaryProcesses.push(respAcid);
+    if (metAcid) primaryProcesses.push(metAcid);
+    if (primaryProcesses.length === 0) {
+      // pH low but neither pCO2 nor HCO3 in acidosis range
+      // Could be compensated or near-normal values
+    }
+  } else if (pH > 7.45) {
+    const respAlk = disorders.find(d => d.type === 'respiratory alkalosis');
+    const metAlk = disorders.find(d => d.type === 'metabolic alkalosis');
+    if (respAlk) primaryProcesses.push(respAlk);
+    if (metAlk) primaryProcesses.push(metAlk);
+  }
+  // Normal pH with abnormal labs = mixed disorder
+  if (pH >= 7.35 && pH <= 7.45 && disorders.length > 0) {
+    pHStatus = 'Normal pH (mixed disorder)';
+    pHClass = 'mixed';
+    primaryProcesses = disorders; // all are relevant
+  }
+
+  const isMetabolicAcidosis = disorders.some(d => d.type === 'metabolic acidosis');
+  const isRespiratoryAcidosis = disorders.some(d => d.type === 'respiratory acidosis');
+  const isMetabolicAlkalosis = disorders.some(d => d.type === 'metabolic alkalosis');
+  const isRespiratoryAlkalosis = disorders.some(d => d.type === 'respiratory alkalosis');
+
+  // --- Step 3: Anion Gap ---
+  let ag, agCorrected, agStatus;
+  if (hasChemForAG) {
+    ag = Na - (Cl + HCO3);
+    if (hasAlb) {
+      agCorrected = ag + 2.5 * (4.0 - Alb);
+    }
+    if ((agCorrected || ag) > 12) agStatus = 'high';
+    else if ((agCorrected || ag) < 8) agStatus = 'low';
+    else agStatus = 'normal';
+  }
+
+  // --- Step 4: Delta Ratio (if high AG metabolic acidosis) ---
+  let deltaRatio, deltaInterpretation;
+  if (hasChemForAG && agStatus === 'high' && isMetabolicAcidosis) {
+    const gap = agCorrected || ag;
+    deltaRatio = (gap - 12) / (24 - HCO3);
+    if (deltaRatio < 0.4) deltaInterpretation = 'Concurrent non-AG metabolic acidosis (hyperchloremic)';
+    else if (deltaRatio < 0.8) deltaInterpretation = 'Pure high-AG metabolic acidosis';
+    else if (deltaRatio <= 1.2) deltaInterpretation = 'High-AG metabolic acidosis + concurrent metabolic alkalosis (or chronic respiratory acidosis with renal compensation — check HCO₃⁻ > 30)';
+    else deltaInterpretation = 'Predominant metabolic alkalosis with high-AG metabolic acidosis';
+  }
+
+  // --- Step 5: Winters Formula ---
+  let wintersExpected, wintersInterpretation;
+  if (isMetabolicAcidosis) {
+    wintersExpected = 1.5 * HCO3 + 8;
+    const low = wintersExpected - 2;
+    const high = wintersExpected + 2;
+    if (pCO2 < low) wintersInterpretation = 'Concurrent respiratory alkalosis (pCO₂ lower than expected)';
+    else if (pCO2 > high) wintersInterpretation = 'Concurrent respiratory acidosis (pCO₂ higher than expected — failing to compensate)';
+    else wintersInterpretation = 'Appropriate respiratory compensation';
+  }
+
+  // --- Step 6: Respiratory Compensation Assessment ---
+  let respCompensation;
+  if (isRespiratoryAcidosis || isRespiratoryAlkalosis) {
+    const deltaCO2 = pCO2 - 40;
+    let expectedDeltaHCO3_acute, expectedDeltaHCO3_chronic;
+    if (isRespiratoryAcidosis) {
+      expectedDeltaHCO3_acute = 1 * (deltaCO2 / 10);
+      expectedDeltaHCO3_chronic = 4 * (deltaCO2 / 10);
+    } else {
+      expectedDeltaHCO3_acute = -2 * (Math.abs(deltaCO2) / 10);
+      expectedDeltaHCO3_chronic = -5 * (Math.abs(deltaCO2) / 10);
+    }
+    const actualDeltaHCO3 = HCO3 - 24;
+    const nearAcute = Math.abs(actualDeltaHCO3 - expectedDeltaHCO3_acute) <= 2;
+    const nearChronic = Math.abs(actualDeltaHCO3 - expectedDeltaHCO3_chronic) <= 2;
+    if (nearAcute) respCompensation = 'Acute (HCO₃⁻ change matches acute compensation)';
+    else if (nearChronic) respCompensation = 'Chronic (HCO₃⁻ change matches chronic compensation)';
+    else if (actualDeltaHCO3 > expectedDeltaHCO3_chronic + 2) respCompensation = 'Concurrent metabolic alkalosis (HCO₃⁻ higher than expected for any respiratory compensation)';
+    else if (actualDeltaHCO3 < expectedDeltaHCO3_acute - 2) respCompensation = 'Concurrent metabolic acidosis (HCO₃⁻ lower than expected)';
+    else respCompensation = 'Partially compensated (between acute and chronic)';
+  }
+
+  // --- Step 7: A-a Gradient ---
+  let aaGradient, aaInterpretation;
+  const skipAa = sampleType === 'vbg' || !hasPO2;
+  if (!skipAa) {
+    const PAO2 = FiO2 * 713 - (pCO2 / 0.8); // PAO2 = FiO2*(760-47) - PaCO2/RQ
+    aaGradient = PAO2 - pO2;
+    if (aaGradient < 0) aaInterpretation = 'Negative A-a gradient — recheck values';
+    else if (aaGradient <= 15) aaInterpretation = 'Normal A-a gradient';
+    else if (aaGradient <= 25) aaInterpretation = 'Mildly elevated — V/Q mismatch, atelectasis, early disease';
+    else aaInterpretation = 'Significantly elevated — shunt, severe V/Q mismatch, diffusion defect';
+  }
+
+  // --- Step 8: DDx ---
+  const ddx = [];
+  if (isMetabolicAcidosis) {
+    if (agStatus === 'high') {
+      ddx.push({cat: 'High-AG Metabolic Acidosis', list: [
+        'Methanol', 'Uremia (renal failure)', 'DKA / AKA / Starvation ketosis',
+        'Paraldehyde (rare)', 'Iron / INH', 'Lactic acidosis (sepsis, shock, ischemia)',
+        'Ethylene glycol', 'Salicylates (late)', 'Propylene glycol', 'Pyroglutamic acid (chronic APAP)'
+      ]});
+    } else if (agStatus === 'normal') {
+      ddx.push({cat: 'Non-AG Metabolic Acidosis (Hyperchloremic)', list: [
+        'Diarrhea / GI HCO₃⁻ loss', 'Renal tubular acidosis (I/II/IV)',
+        'Carbonic anhydrase inhibitors', 'Ureteral diversion',
+        'Saline infusion (dilutional)', 'TPN / hyperalimentation', 'Pancreatic fistula'
+      ]});
+    }
+  }
+  if (isMetabolicAlkalosis) {
+    ddx.push({cat: 'Metabolic Alkalosis', list: [
+      'Vomiting / NG suction (Cl⁻-responsive)', 'Diuretics (loop/thiazide)',
+      'Hypokalemia', 'Hyperaldosteronism', 'Cushing syndrome',
+      'Licorice ingestion', 'Bartter / Gitelman syndrome', 'Contraction alkalosis',
+      'Post-hypercapnic alkalosis', 'Milk-alkali syndrome'
+    ]});
+  }
+  if (isRespiratoryAcidosis) {
+    ddx.push({cat: 'Respiratory Acidosis', list: [
+      'CNS depression (opioids, sedatives, CVA)', 'Neuromuscular (MG, GBS, ALS)',
+      'Airway obstruction (COPD, asthma, foreign body)', 'Chest wall (obesity, kyphosis, flail chest)',
+      'Parenchymal (ARDS, pneumonia, pulmonary edema)', 'Hypoventilation (OSA, OHS)'
+    ]});
+  }
+  if (isRespiratoryAlkalosis) {
+    ddx.push({cat: 'Respiratory Alkalosis', list: [
+      'Anxiety / panic / pain', 'PE', 'Sepsis (early)', 'Salicylates (early)',
+      'Pregnancy', 'Liver disease', 'Hyperthyroidism', 'High altitude',
+      'Iatrogenic (over-ventilation)', 'CNS (CVA, tumor, meningitis)'
+    ]});
+  }
+  if (ddx.length === 0 && disorders.length > 0) {
+    ddx.push({cat: 'Mixed / Complex', list: ['Multiple processes — review each component separately']});
+  }
+
+  // --- Build output ---
+  let html = '';
+
+  // Summary verdict
+  const processNames = primaryProcesses.length > 0
+    ? primaryProcesses.map(p => p.type).join(' + ')
+    : (disorders.length > 0 ? disorders.map(d => d.type).join(' + ') : 'No clear primary disorder');
+  const acidosisNote = (pH < 7.35 && processNames.toLowerCase().includes('acidosis'))
+    ? ' (acidemia from these acidotic processes)'
+    : (pH >= 7.35 && pH <= 7.45 && processNames.toLowerCase().includes('acidosis'))
+    ? ' (acidosis present without acidemia — compensated or mixed)'
+    : '';
+  html += `<div class="verdict ${pHClass}"><strong>${pHStatus}</strong>: ${processNames}${acidosisNote}</div>`;
+
+  // Warnings
+  warnings.forEach(w => html += `<div style="color:var(--warn);font-size:0.8rem;padding:4px 0">⚠ ${w}</div>`);
+
+  function step(num, title, bodyHtml, open = true) {
+    return `<div class="step ${open ? 'open' : ''}">
+      <div class="step-header" onclick="this.parentElement.classList.toggle('open')">
+        <span><span class="step-num">STEP ${num}</span>${title}</span>
+        <span style="color:var(--text2);font-size:0.7rem">${open ? '▾' : '▸'}</span>
+      </div>
+      <div class="step-body">${bodyHtml}</div>
+    </div>`;
+  }
+
+  const tag = (label, cls) => `<span class="tag ${cls}">${label}</span>`;
+
+  // Step 1
+  let s1 = '';
+  const pHTag = pH < 7.35 ? tag('ACIDEMIA', 'tag-high') : pH > 7.45 ? tag('ALKALEMIA', 'tag-low') : tag('NORMAL', 'tag-normal');
+  s1 += `<p>pH = <strong>${pH.toFixed(2)}</strong> ${pHTag}</p>`;
+  s1 += `<p style="font-size:0.78rem;color:var(--text2);margin-top:6px">`;
+  s1 += `<em>Acidemia</em> = blood pH &lt; 7.35 (the state of the blood).<br>`;
+  s1 += `<em>Acidosis</em> = a process that lowers pH (may or may not cause acidemia if compensated).<br>`;
+  s1 += `This ABG shows <strong>${pHStatus.toLowerCase()}</strong>.`;
+  if (pH >= 7.35 && pH <= 7.45) {
+    s1 += ` Processes that shift pH in opposing directions may mask each other.`;
+  }
+  s1 += `</p>`;
+  html += step(1, 'pH — Acidemia vs Alkalemia', s1);
+
+  // Step 2
+  let s2 = '<div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">';
+  s2 += `<div>${tag('pCO₂: ' + pCO2.toFixed(1), pCO2 > 45 ? 'tag-high' : pCO2 < 35 ? 'tag-low' : 'tag-normal')}</div>`;
+  s2 += `<div>${tag('HCO₃⁻: ' + HCO3.toFixed(1), HCO3 > 26 ? 'tag-high' : HCO3 < 22 ? 'tag-low' : 'tag-normal')}</div>`;
+  s2 += `<div>${tag('pH: ' + pH.toFixed(2), pHClass === 'acidemia' ? 'tag-high' : pHClass === 'alkalemia' ? 'tag-low' : 'tag-normal')}</div>`;
+  s2 += '</div>';
+  if (primaryProcesses.length > 0) {
+    s2 += `<p><strong>Primary process(es) driving pH:</strong></p>`;
+    primaryProcesses.forEach(p => {
+      s2 += `<p style="margin-left:8px">→ ${p.type} (${p.abn})</p>`;
+    });
+  } else if (disorders.length > 0) {
+    s2 += `<p><strong>Abnormal values without clear pH driver:</strong></p>`;
+    disorders.forEach(d => {
+      s2 += `<p style="margin-left:8px">→ ${d.type} (${d.abn})</p>`;
+    });
+  } else {
+    s2 += `<p>All values within normal range. No acid-base disorder identified.</p>`;
+  }
+  // Acidosis vs acidemia distinction
+  if (pH < 7.35 && processNames.toLowerCase().includes('acidosis')) {
+    s2 += `<p style="margin-top:8px;font-size:0.78rem;color:var(--danger);border-left:3px solid var(--danger);padding-left:10px">`;
+    s2 += `<strong>Precision note:</strong> This patient has <em>acidemia</em> (pH &lt; 7.35) caused by <em>${processNames}</em>. The acidosis is the <u>process</u>; acidemia is the resulting <u>state</u> of the blood.`;
+    s2 += `</p>`;
+  } else if (pH >= 7.35 && processNames.toLowerCase().includes('acidosis')) {
+    s2 += `<p style="margin-top:8px;font-size:0.78rem;color:var(--warn);border-left:3px solid var(--warn);padding-left:10px">`;
+    s2 += `<strong>Precision note:</strong> This patient has <em>acidosis</em> (a process lowering pH) <u>without</u> acidemia (pH remains ≥ 7.35). Compensation or a concurrent alkalosis is masking the pH.`;
+    s2 += `</p>`;
+  }
+  html += step(2, 'Primary Disorder Identification', s2);
+
+  // Step 3
+  if (hasChemForAG) {
+    let s3 = `<div class="work-line">AG = Na⁺ − (Cl⁻ + HCO₃⁻) = ${Na.toFixed(1)} − (${Cl.toFixed(1)} + ${HCO3.toFixed(1)}) = <strong>${ag.toFixed(1)}</strong></div>`;
+    s3 += `<p>Anion gap = <strong>${ag.toFixed(1)}</strong> ${tag(ag > 12 ? 'HIGH' : ag < 8 ? 'LOW' : 'NORMAL', ag > 12 ? 'tag-high' : ag < 8 ? 'tag-low' : 'tag-normal')} (normal 8–12)</p>`;
+    if (hasAlb) {
+      s3 += `<div class="work-line">Corrected AG = AG + 2.5×(4.0 − Alb) = ${ag.toFixed(1)} + 2.5×(4.0 − ${Alb.toFixed(1)}) = <strong>${agCorrected.toFixed(1)}</strong></div>`;
+      s3 += `<p>Corrected for albumin ${Alb.toFixed(1)} g/dL: <strong>${agCorrected.toFixed(1)}</strong> ${tag(agCorrected > 12 ? 'HIGH' : agCorrected < 8 ? 'LOW' : 'NORMAL', agCorrected > 12 ? 'tag-high' : agCorrected < 8 ? 'tag-low' : 'tag-normal')}</p>`;
+    }
+    html += step(3, 'Anion Gap' + (hasAlb ? ' (Albumin-Corrected)' : ''), s3);
+  }
+
+  // Step 4
+  if (deltaRatio !== undefined) {
+    let s4 = `<div class="work-line">Δ Ratio = (AG − 12) / (24 − HCO₃⁻) = (${(agCorrected||ag).toFixed(1)} − 12) / (24 − ${HCO3.toFixed(1)}) = <strong>${deltaRatio.toFixed(2)}</strong></div>`;
+    s4 += `<p><strong>${deltaInterpretation}</strong></p>`;
+    s4 += `<p style="font-size:0.75rem;color:var(--text2)">Reference: &lt;0.4 non-AG acidosis | 0.4–0.8 pure high-AG | 0.8–1.2 mixed | &gt;1.2 metabolic alkalosis predominant</p>`;
+    html += step(4, 'Delta Ratio (Δ/Δ)', s4);
+  }
+
+  // Step 5
+  if (wintersExpected !== undefined) {
+    let s5 = `<div class="work-line">Expected pCO₂ = 1.5×HCO₃⁻ + 8 ± 2 = 1.5×${HCO3.toFixed(1)} + 8 = <strong>${wintersExpected.toFixed(1)}</strong> (range ${(wintersExpected-2).toFixed(1)}–${(wintersExpected+2).toFixed(1)})</div>`;
+    s5 += `<div class="work-line">Actual pCO₂ = <strong>${pCO2.toFixed(1)}</strong></div>`;
+    s5 += `<p><strong>${wintersInterpretation}</strong></p>`;
+    html += step(5, "Winters' Formula (Respiratory Compensation)", s5);
+  }
+
+  // Step 6
+  if (respCompensation) {
+    let s6 = `<p>ΔpCO₂ = ${(pCO2-40).toFixed(1)} mmHg from normal (40)</p>`;
+    const dHCO3 = HCO3 - 24;
+    s6 += `<p>ΔHCO₃⁻ = ${dHCO3 > 0 ? '+' : ''}${dHCO3.toFixed(1)} mEq/L from normal (24)</p>`;
+    if (isRespiratoryAcidosis) {
+      s6 += `<div class="work-line">Acute: expected ΔHCO₃⁻ = 1 × (${(pCO2-40).toFixed(1)}/10) = <strong>${(1*(pCO2-40)/10).toFixed(1)}</strong></div>`;
+      s6 += `<div class="work-line">Chronic: expected ΔHCO₃⁻ = 4 × (${(pCO2-40).toFixed(1)}/10) = <strong>${(4*(pCO2-40)/10).toFixed(1)}</strong></div>`;
+    } else {
+      s6 += `<div class="work-line">Acute: expected ΔHCO₃⁻ = −2 × (${Math.abs(pCO2-40).toFixed(1)}/10) = <strong>${(-2*Math.abs(pCO2-40)/10).toFixed(1)}</strong></div>`;
+      s6 += `<div class="work-line">Chronic: expected ΔHCO₃⁻ = −5 × (${Math.abs(pCO2-40).toFixed(1)}/10) = <strong>${(-5*Math.abs(pCO2-40)/10).toFixed(1)}</strong></div>`;
+    }
+    s6 += `<div class="work-line">Actual ΔHCO₃⁻ = <strong>${dHCO3 > 0 ? '+' : ''}${dHCO3.toFixed(1)}</strong></div>`;
+    s6 += `<p><strong>Assessment: ${respCompensation}</strong></p>`;
+    html += step(6, 'Respiratory Compensation — Acute vs Chronic', s6);
+  }
+
+  // Step 7
+  if (!skipAa) {
+    let s7 = `<div class="work-line">PAO₂ = FiO₂×713 − pCO₂/0.8 = ${FiO2.toFixed(2)}×713 − ${pCO2.toFixed(1)}/0.8 = <strong>${(FiO2*713 - pCO2/0.8).toFixed(1)}</strong></div>`;
+    s7 += `<div class="work-line">A-a gradient = PAO₂ − PaO₂ = ${(FiO2*713 - pCO2/0.8).toFixed(1)} − ${pO2.toFixed(1)} = <strong>${aaGradient.toFixed(1)}</strong> mmHg</div>`;
+    s7 += `<p><strong>${aaInterpretation}</strong></p>`;
+    s7 += `<p style="font-size:0.75rem;color:var(--text2)">Normal A-a increases with age: ~age/4 + 4. On room air (FiO₂ 0.21), normal &lt; 15.</p>`;
+    html += step(7, 'A-a Gradient', s7);
+  } else if (sampleType === 'vbg') {
+    html += step(7, 'A-a Gradient — SKIPPED (VBG)', '<p style="color:var(--warn)">VBG pO₂ is unreliable for A-a gradient calculation. Use ABG for oxygenation assessment.</p>');
+  }
+
+  // Step 8: DDx
+  if (ddx.length > 0) {
+    let s8 = '';
+    ddx.forEach(d => {
+      s8 += `<p style="font-weight:700;margin-bottom:6px;color:var(--accent)">${d.cat}</p>`;
+      s8 += '<ul class="ddx-list">';
+      d.list.forEach(li => s8 += `<li>${li}</li>`);
+      s8 += '</ul>';
+    });
+    html += step(8, 'Differential Diagnosis', s8);
+  }
+
+  // --- Summary acidemia vs acidosis callout ---
+  if (processNames.toLowerCase().includes('acidosis')) {
+    html += `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;font-size:0.82rem;line-height:1.6">`;
+    html += `<strong style="color:var(--accent)">Acidosis ≠ Acidemia — Be Precise</strong><br>`;
+    if (pH < 7.35) {
+      html += `This patient has <strong style="color:var(--danger)">acidemia</strong> (pH &lt; 7.35) driven by <em>${processNames}</em>. The acidosis is the pathological <u>process</u>; acidemia is the resulting <u>lab finding</u>. Document as: "<em>${processNames.replace('acidosis','acidemia').replace(' + ',' and ')}</em>".`;
+    } else {
+      html += `This patient has <em>${processNames}</em> — a pathological process — <strong style="color:var(--ok)">without acidemia</strong> (pH ≥ 7.35). Do not document "acidemia." The acidosis is compensated or countered by a concurrent alkalosis.`;
+    }
+    html += `</div>`;
+  }
+
+  document.getElementById('results').innerHTML = html;
+  document.getElementById('results').classList.add('visible');
+
+  // Auto-expand first step, collapse rest
+  setTimeout(() => {
+    document.querySelectorAll('.step').forEach((s, i) => {
+      if (i > 0) s.classList.remove('open');
+    });
+  }, 100);
+}
+
+// --- Clear ---
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.querySelectorAll('input').forEach(i => i.value = '');
+  document.getElementById('results').classList.remove('visible');
+  document.getElementById('results').innerHTML = '';
+});
+
+// --- Calculate button ---
+document.getElementById('calcBtn').addEventListener('click', calculate);
+
+// --- Enter key submits ---
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement?.tagName === 'INPUT') {
+    calculate();
+  }
+});
+
+// --- PWA: Register service worker ---
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
